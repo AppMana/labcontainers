@@ -2,7 +2,51 @@
 
 import os
 from pathlib import Path
+import signal
+import sys
 import time
+
+
+def select_base_qcow2(entries):
+    """Select the single immutable base qcow2, ignoring runtime overlays."""
+    bases = [
+        name for name in entries
+        if name.endswith(".qcow2") and not name.endswith("-overlay.qcow2")
+    ]
+    if len(bases) != 1:
+        raise ValueError(f"expected exactly one base qcow2, found {sorted(bases)}")
+    return "/" + bases[0]
+
+
+def tune_qemu_drives(vm):
+    """Use page-cache writeback without host fsync stalls on ephemeral VM drives."""
+    updated = list(vm.qemu_args)
+    for index, arg in enumerate(updated[:-1]):
+        if arg != "-drive":
+            continue
+        spec = updated[index + 1]
+        parts = spec.split(",")
+        if any(p.startswith("readonly=") or p == "media=cdrom" or p.startswith("cache=") for p in parts):
+            continue
+        if not any(p.startswith("aio=") for p in parts):
+            parts.append("aio=threads")
+        parts.append("cache=unsafe")
+        updated[index + 1] = ",".join(parts)
+    vm.qemu_args = updated
+
+
+def install_clean_shutdown(vr):
+    """Terminate QEMU cleanly on SIGTERM/SIGINT so qcow2 metadata flushes immediately."""
+    def _shutdown(_signum, _frame):
+        for vm in getattr(vr, "vms", ()):
+            try:
+                vm.stop()
+            except Exception:
+                pass
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, _shutdown)
+    signal.signal(signal.SIGINT, _shutdown)
 
 
 def isolate_control_listeners(vm):

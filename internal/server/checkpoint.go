@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"time"
 
 	labv1 "github.com/appmana/labcontainers/api/v1"
@@ -104,22 +105,48 @@ func (s *Server) CreateCheckpoint(ctx context.Context, req *labv1.CheckpointRequ
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	manifest := checkpoint.Manifest{Created: time.Now().UTC(), Session: r.ID, Labels: req.GetLabels(), Nodes: map[string]checkpoint.Node{}}
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		firstErr error
+	)
+	recordErr := func(err error) {
+		mu.Lock()
+		if firstErr == nil {
+			firstErr = err
+		}
+		mu.Unlock()
+	}
 	for _, n := range nodes {
-		image, files, err := s.Backend.ExportNode(ctx, r.TopologyPath, n.Name, filepath.Dir(checkpoint.RootPath(dir, n.Name, "x")))
-		if err != nil {
-			return nil, status.Errorf(codes.Internal, "checkpoint node %s: %v", n.Name, err)
-		}
-		saved := checkpoint.Node{Image: image, Root: files}
-		for _, disk := range n.Disks {
-			if err := s.Backend.CopyDisk(ctx, disk.Path, checkpoint.DiskPath(dir, n.Name, disk.Name)); err != nil {
-				return nil, status.Errorf(codes.Internal, "checkpoint disk %s/%s: %v", n.Name, disk.Name, err)
+		n := n
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			image, files, err := s.Backend.ExportNode(ctx, r.TopologyPath, n.Name, filepath.Dir(checkpoint.RootPath(dir, n.Name, "x")))
+			if err != nil {
+				recordErr(status.Errorf(codes.Internal, "checkpoint node %s: %v", n.Name, err))
+				return
 			}
-			saved.Disks = append(saved.Disks, checkpoint.Disk{Name: disk.Name, SizeBytes: disk.SizeBytes})
-		}
-		if len(saved.Root) == 0 && len(saved.Disks) == 0 {
-			return nil, status.Errorf(codes.FailedPrecondition, "node %s has no disk content to save", n.Name)
-		}
-		manifest.Nodes[n.Name] = saved
+			saved := checkpoint.Node{Image: image, Root: files}
+			for _, disk := range n.Disks {
+				if err := s.Backend.CopyDisk(ctx, disk.Path, checkpoint.DiskPath(dir, n.Name, disk.Name)); err != nil {
+					recordErr(status.Errorf(codes.Internal, "checkpoint disk %s/%s: %v", n.Name, disk.Name, err))
+					return
+				}
+				saved.Disks = append(saved.Disks, checkpoint.Disk{Name: disk.Name, SizeBytes: disk.SizeBytes})
+			}
+			if len(saved.Root) == 0 && len(saved.Disks) == 0 {
+				recordErr(status.Errorf(codes.FailedPrecondition, "node %s has no disk content to save", n.Name))
+				return
+			}
+			mu.Lock()
+			manifest.Nodes[n.Name] = saved
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return nil, firstErr
 	}
 	if err := checkpoint.Write(dir, manifest); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
@@ -171,16 +198,39 @@ func (s *Server) RestoreCheckpoint(ctx context.Context, req *labv1.CheckpointReq
 		}
 	}
 	s.event(r, "session.checkpoint.restoring", map[string]any{"directory": dir, "nodes": requested})
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		firstErr error
+	)
+	recordErr := func(err error) {
+		mu.Lock()
+		if firstErr == nil {
+			firstErr = err
+		}
+		mu.Unlock()
+	}
 	for _, n := range nodes {
+		n := n
 		saved := manifest.Nodes[n.Name]
-		if err := s.Backend.ImportNode(ctx, r.TopologyPath, n.Name, filepath.Dir(checkpoint.RootPath(dir, n.Name, "x")), saved.Image, saved.Root); err != nil {
-			return nil, status.Errorf(codes.Internal, "restore node %s: %v", n.Name, err)
-		}
-		for _, disk := range n.Disks {
-			if err := s.Backend.CopyDisk(ctx, checkpoint.DiskPath(dir, n.Name, disk.Name), disk.Path); err != nil {
-				return nil, status.Errorf(codes.Internal, "restore disk %s/%s: %v", n.Name, disk.Name, err)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := s.Backend.ImportNode(ctx, r.TopologyPath, n.Name, filepath.Dir(checkpoint.RootPath(dir, n.Name, "x")), saved.Image, saved.Root); err != nil {
+				recordErr(status.Errorf(codes.Internal, "restore node %s: %v", n.Name, err))
+				return
 			}
-		}
+			for _, disk := range n.Disks {
+				if err := s.Backend.CopyDisk(ctx, checkpoint.DiskPath(dir, n.Name, disk.Name), disk.Path); err != nil {
+					recordErr(status.Errorf(codes.Internal, "restore disk %s/%s: %v", n.Name, disk.Name, err))
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return nil, firstErr
 	}
 	s.event(r, "session.checkpoint.restored", map[string]any{"directory": dir, "nodes": requested, "labels": manifest.Labels})
 	return protoCheckpoint(dir, manifest), nil

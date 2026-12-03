@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 )
 
 type fakeBackend struct {
+	mu           sync.Mutex
 	linkUp       map[string]bool
 	linkReadErr  error
 	linkReadHook func()
@@ -42,7 +44,11 @@ func (f *fakeBackend) CheckSessionOwnership(context.Context, string, string) err
 }
 func (f *fakeBackend) RestoreAttachments(context.Context, string, string) error { return nil }
 
-func (f *fakeBackend) call(value string)                          { f.calls = append(f.calls, value) }
+func (f *fakeBackend) call(value string) {
+	f.mu.Lock()
+	f.calls = append(f.calls, value)
+	f.mu.Unlock()
+}
 func (f *fakeBackend) Doctor(context.Context) error               { f.call("doctor"); return nil }
 func (f *fakeBackend) Validate(_ context.Context, _ string) error { f.call("validate"); return nil }
 func (f *fakeBackend) Deploy(_ context.Context, _ string) error   { f.call("deploy"); return nil }

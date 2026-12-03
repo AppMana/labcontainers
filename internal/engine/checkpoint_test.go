@@ -9,8 +9,9 @@ import (
 )
 
 type checkpointRunner struct {
-	running string
-	argv    []string
+	running  string
+	upperDir string
+	argv     []string
 }
 
 func (r *checkpointRunner) Run(_ context.Context, _ io.Reader, argv ...string) (Result, error) {
@@ -20,7 +21,7 @@ func (r *checkpointRunner) Run(_ context.Context, _ io.Reader, argv ...string) (
 	case strings.HasPrefix(line, "docker ps --all"):
 		return Result{Stdout: []byte("abc123\n")}, nil
 	case strings.HasPrefix(line, "docker inspect"):
-		return Result{Stdout: []byte(r.running + " sha256:base\n")}, nil
+		return Result{Stdout: []byte(r.running + "\tsha256:base\t" + r.upperDir + "\n")}, nil
 	case strings.HasPrefix(line, "docker diff"):
 		return Result{Stdout: []byte("C /run\nA /run/labcontainers-qga.sock\nA /base-overlay.qcow2\nA /tmp/nested-overlay.qcow2\n")}, nil
 	}
@@ -56,5 +57,25 @@ func TestNodeDisksMoveOnlyWhileStoppedAndOnTheSameImage(t *testing.T) {
 	}
 	if last := r.argv[len(r.argv)-1]; last != "docker cp "+filepath.Join(dir, "base-overlay.qcow2")+" abc123:/base-overlay.qcow2" {
 		t.Fatalf("unexpected copy: %s", last)
+	}
+
+	// When overlay2 UpperDir is available, stopped overlays use reflink/sparse cp directly.
+	r.upperDir = "/var/lib/docker/overlay2/layer1/diff"
+	r.argv = nil
+	c.Sudo = true
+	if _, _, err := c.ExportNode(ctx, "/topo.yml", "vm", dir); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(r.argv, "\n")
+	if !strings.Contains(joined, "sudo -n cp --sparse=always --reflink=auto -- /var/lib/docker/overlay2/layer1/diff/base-overlay.qcow2 "+filepath.Join(dir, "base-overlay.qcow2")) {
+		t.Fatalf("expected reflink export, got:\n%s", joined)
+	}
+	r.argv = nil
+	if err := c.ImportNode(ctx, "/topo.yml", "vm", dir, "sha256:base", files); err != nil {
+		t.Fatal(err)
+	}
+	joined = strings.Join(r.argv, "\n")
+	if !strings.Contains(joined, "sudo -n cp --sparse=always --reflink=auto -- "+filepath.Join(dir, "base-overlay.qcow2")+" /var/lib/docker/overlay2/layer1/diff/base-overlay.qcow2") {
+		t.Fatalf("expected reflink import, got:\n%s", joined)
 	}
 }

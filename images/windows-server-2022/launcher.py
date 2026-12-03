@@ -8,7 +8,14 @@ import time
 from pathlib import Path
 
 import vrnetlab
-from interfaces import declared_nics, isolate_control_listeners, wait_for_interfaces
+from interfaces import (
+    declared_nics,
+    install_clean_shutdown,
+    isolate_control_listeners,
+    select_base_qcow2,
+    tune_qemu_drives,
+    wait_for_interfaces,
+)
 
 
 class WindowsVM(vrnetlab.VM):
@@ -16,11 +23,7 @@ class WindowsVM(vrnetlab.VM):
         # vrnetlab reuses the base's existing overlay on restart. Selecting an
         # overlay here creates another overlay and makes disk identity depend
         # on directory enumeration order after every stop/start.
-        bases = [name for name in os.listdir('/')
-                 if name.endswith('.qcow2') and not name.endswith('-overlay.qcow2')]
-        if len(bases) != 1:
-            raise ValueError(f'expected exactly one base qcow2, found {sorted(bases)}')
-        image = '/' + bases[0]
+        image = select_base_qcow2(os.listdir('/'))
         super().__init__('Administrator', '', disk_image=image, ram=8192, smp='4')
         isolate_control_listeners(self)
         self.num_nics = nics
@@ -38,6 +41,7 @@ class WindowsVM(vrnetlab.VM):
                 '-drive', f'file={disk},format=raw,if=none,id={drive}',
                 '-device', f'virtio-blk-pci,drive={drive},serial={serial}',
             ])
+        tune_qemu_drives(self)
 
     def gen_mgmt(self):
         # Management remains out-of-band over QGA; every NIC visible to
@@ -90,4 +94,6 @@ if __name__ == '__main__':
         for disk in Path('/').glob('*-overlay.qcow2'):
             disk.unlink()
         reset.unlink()
-    Windows(nics, args.connection_mode).start()
+    vr = Windows(nics, args.connection_mode)
+    install_clean_shutdown(vr)
+    vr.start()

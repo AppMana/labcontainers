@@ -68,3 +68,27 @@ class VMInterfacesTest(unittest.TestCase):
                     (root / name).touch()
                 with self.assertRaises((ValueError, TimeoutError)):
                     interfaces.wait_for_interfaces(SimpleNamespace(num_nics=1), root, timeout=0)
+
+    def test_select_base_qcow2_ignores_overlays_and_rejects_ambiguity(self):
+        self.assertEqual(
+            interfaces.select_base_qcow2(["ubuntu-overlay.qcow2", "ubuntu.qcow2", "ubuntu-overlay-overlay.qcow2"]),
+            "/ubuntu.qcow2",
+        )
+        for bad in ([], ["ubuntu-overlay.qcow2"], ["a.qcow2", "b.qcow2"]):
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                interfaces.select_base_qcow2(bad)
+
+    def test_tune_qemu_drives_accelerates_writable_disks_only(self):
+        vm = SimpleNamespace(qemu_args=[
+            "qemu-system-x86_64",
+            "-drive", "if=ide,file=/guest-overlay.qcow2",
+            "-drive", "file=/labcontainers-disks/data.raw,format=raw,if=none,id=d0",
+            "-drive", "file=/media.iso,format=raw,if=ide,media=cdrom,readonly=on",
+        ])
+        interfaces.tune_qemu_drives(vm)
+        self.assertEqual(vm.qemu_args, [
+            "qemu-system-x86_64",
+            "-drive", "if=ide,file=/guest-overlay.qcow2,aio=threads,cache=unsafe",
+            "-drive", "file=/labcontainers-disks/data.raw,format=raw,if=none,id=d0,aio=threads,cache=unsafe",
+            "-drive", "file=/media.iso,format=raw,if=ide,media=cdrom,readonly=on",
+        ])

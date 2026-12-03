@@ -6,7 +6,14 @@ import logging
 import os
 from pathlib import Path
 import subprocess
-from interfaces import declared_nics, isolate_control_listeners, wait_for_interfaces
+from interfaces import (
+    declared_nics,
+    install_clean_shutdown,
+    isolate_control_listeners,
+    select_base_qcow2,
+    tune_qemu_drives,
+    wait_for_interfaces,
+)
 
 spec = importlib.util.spec_from_file_location("ubuntu_launcher", "/launch.py")
 ubuntu = importlib.util.module_from_spec(spec)
@@ -15,11 +22,23 @@ spec.loader.exec_module(ubuntu)
 
 class DeclaredNICs(ubuntu.Ubuntu_vm):
     def __init__(self, hostname, username, password, connection_mode, nics):
-        # The cloud-provisioning Ubuntu launcher predates vrnetlab-base 0.3.0
-        # and extends this optional list. Seed it for compatibility; this
-        # Labcontainers wrapper removes the management NIC immediately below.
+        # Select the immutable base disk directly instead of Ubuntu_vm's
+        # unfiltered os.listdir('/') scan, which can pick *-overlay.qcow2 on
+        # restart and silently create a nested *-overlay-overlay.qcow2.
         self.mgmt_udp_ports = []
-        super().__init__(hostname, username, password, nics, connection_mode)
+        disk_image = select_base_qcow2(os.listdir("/"))
+        ubuntu.vrnetlab.VM.__init__(self, username, password, disk_image=disk_image, ram=512)
+        self.mgmt_tcp_ports = self.mgmt_tcp_ports + [6443]
+        self.mgmt_udp_ports = self.mgmt_udp_ports + [51820]
+        self.num_nics = nics
+        self.hostname = hostname
+        self.conn_mode = connection_mode
+        self.nic_type = "virtio-net-pci"
+        self.image_name = "cloud_init.iso"
+        self.create_boot_image()
+        self.qemu_args.extend(["-cdrom", "/" + self.image_name])
+        if "ADD_DISK" in os.environ:
+            self.add_disk(os.getenv("ADD_DISK"))
         isolate_control_listeners(self)
         self.qemu_args.extend([
             "-chardev", "socket,path=/run/labcontainers-qga.sock,server=on,wait=off,id=qga0",
@@ -33,6 +52,7 @@ class DeclaredNICs(ubuntu.Ubuntu_vm):
                 "-drive", f"file={disk},format=raw,if=none,id={drive}",
                 "-device", f"virtio-blk-pci,drive={drive},serial={serial}",
             ])
+        tune_qemu_drives(self)
 
     def gen_mgmt(self):
         # Also suppress QEMU's default NIC when there are zero data endpoints.
@@ -69,4 +89,6 @@ if __name__ == "__main__":
         for disk in Path("/").glob("*-overlay.qcow2"):
             disk.unlink()
         reset.unlink()
-    LabVM(args.hostname, args.username, args.password, args.connection_mode, nics).start()
+    vr = LabVM(args.hostname, args.username, args.password, args.connection_mode, nics)
+    install_clean_shutdown(vr)
+    vr.start()

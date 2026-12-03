@@ -13,10 +13,21 @@ from unittest.mock import Mock, patch
 class WindowsLauncherHealthTests(unittest.TestCase):
     def launcher(self, base_vm=object):
         path = pathlib.Path(__file__).resolve().parents[2] / "images/windows-server-2022/launcher.py"
+        common_path = pathlib.Path(__file__).resolve().parents[2] / "images/common/interfaces.py"
+        common_spec = importlib.util.spec_from_file_location("real_interfaces", common_path)
+        real_interfaces = importlib.util.module_from_spec(common_spec)
+        common_spec.loader.exec_module(real_interfaces)
         spec = importlib.util.spec_from_file_location("windows_health_test_launcher", path)
         module = importlib.util.module_from_spec(spec)
         vrnetlab = types.SimpleNamespace(VM=base_vm, VR=object)
-        interfaces = types.SimpleNamespace(declared_nics=Mock(), isolate_control_listeners=Mock(), wait_for_interfaces=Mock())
+        interfaces = types.SimpleNamespace(
+            declared_nics=Mock(),
+            install_clean_shutdown=Mock(),
+            isolate_control_listeners=Mock(),
+            select_base_qcow2=real_interfaces.select_base_qcow2,
+            tune_qemu_drives=real_interfaces.tune_qemu_drives,
+            wait_for_interfaces=Mock(),
+        )
         with patch.dict(sys.modules, vrnetlab=vrnetlab, interfaces=interfaces):
             spec.loader.exec_module(module)
         return module
