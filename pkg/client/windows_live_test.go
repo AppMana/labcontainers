@@ -57,6 +57,12 @@ func TestLiveWindows(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Log("Windows guest ready")
+	osBuild := strings.TrimSpace(string(ps(`$v=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'; "$($v.CurrentBuild).$($v.UBR)"`).GetStdout()))
+	if want := os.Getenv("LABCONTAINERS_WINDOWS_EXPECT_BUILD"); want != "" && osBuild != want {
+		t.Fatalf("guest build %s, image was built as %s", osBuild, want)
+	}
+	inventory := ps(`'wcifs','bindflt','CimFS','UnionFS' | ForEach-Object { $p="$env:SystemRoot\System32\drivers\$_.sys"; if(Test-Path $p){ $i=(Get-Item $p).VersionInfo; "$_.sys=$($i.FileMajorPart).$($i.FileMinorPart).$($i.FileBuildPart).$($i.FilePrivatePart)" } else { "$_.sys=absent" } }`)
+	t.Logf("Windows build %s; %s", osBuild, strings.Join(strings.Fields(string(inventory.GetStdout())), " "))
 	beforeBoot := string(ps(`(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString("O")`).GetStdout())
 	ps(`$d=@(Get-Disk | Where-Object { $_.SerialNumber.Trim() -eq 'lc-volume' }); if($d.Count -ne 1 -or $d[0].PartitionStyle -ne 'RAW'){throw 'expected exactly one fresh lab disk'}; $d[0] | Initialize-Disk -PartitionStyle GPT -PassThru | New-Partition -UseMaximumSize -DriveLetter V | Format-Volume -FileSystem NTFS -Confirm:$false | Out-Null`)
 	content := []byte{0, 10, 13, 255, 128, 42}
