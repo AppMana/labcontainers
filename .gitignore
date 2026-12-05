@@ -10,7 +10,7 @@ node_modules/
 *.tgz
 uv.lock
 images/ubuntu-single-nic/labcontainers-guest
-images/windows-server-2022/*.qcow2
-images/windows-server-2022/labcontainers-guest
-images/windows-server-2022/packer/output/
-images/windows-server-2022/packer/packer_cache/
+images/windows-server/*.qcow2
+images/windows-server/labcontainers-guest
+images/windows-server/packer/output/
+images/windows-server/packer/packer_cache/

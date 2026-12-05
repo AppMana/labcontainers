@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 
 class WindowsLauncherHealthTests(unittest.TestCase):
     def launcher(self, base_vm=object):
-        path = pathlib.Path(__file__).resolve().parents[2] / "images/windows-server-2022/launcher.py"
+        path = pathlib.Path(__file__).resolve().parents[2] / "images/windows-server/launcher.py"
         common_path = pathlib.Path(__file__).resolve().parents[2] / "images/common/interfaces.py"
         common_spec = importlib.util.spec_from_file_location("real_interfaces", common_path)
         real_interfaces = importlib.util.module_from_spec(common_spec)

@@ -28,7 +28,7 @@ docker build -f images/vyos/Dockerfile \
   --build-context "labcontainers-disk=$(dirname "$disk")" \
   --build-context "labcontainers-media=$(dirname "$media")" \
   --build-context "labcontainers-vyos=$repo/images/vyos" \
-  --build-context "labcontainers-windows=$repo/images/windows-server-2022" \
+  --build-context "labcontainers-windows=$repo/images/windows-server" \
   --build-context "labcontainers-common=$repo/images/common" \
   --build-arg "SOURCE_REVISION=$revision" --build-arg "HELPER_SHA256=$helper_sha" \
   --build-arg "VYOS_SHA256=$disk_sha" --build-arg "QGA_MEDIA_SHA256=$media_sha" \

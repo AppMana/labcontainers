@@ -14,7 +14,7 @@ spec.loader.exec_module(interfaces)
 
 class VMInterfacesTest(unittest.TestCase):
     def test_windows_image_uses_utc_rtc_convention(self):
-        answer = Path(__file__).resolve().parents[2] / "images/windows-server-2022/packer/autounattend.xml.pkrtpl"
+        answer = Path(__file__).resolve().parents[2] / "images/windows-server/packer/autounattend.xml.pkrtpl"
         root = ET.parse(answer).getroot()
         zones = root.findall(".//{urn:schemas-microsoft-com:unattend}TimeZone")
         self.assertEqual([zone.text for zone in zones], ["UTC"])
