@@ -1,13 +1,22 @@
 # Ubuntu declared-NIC VM wrapper
 
-Build `labcontainers-guest` for Linux and place it in this directory, then build
-the wrapper after producing `vrnetlab/canonical_ubuntu:jammy-qga` from an Ubuntu
-cloud qcow2. The base must have Ubuntu's `qemu-guest-agent` package installed;
-the stock Jammy cloud image does not include it.
+The guest is Ubuntu 24.04 running exactly the kernel package pinned in
+`kernel.env`, so a lab can boot the kernel its target hosts run. `base.sh` derives the base
+disk from a checksummed Ubuntu cloud image: it installs exactly that
+`linux-image` and its module packages plus `qemu-guest-agent`, purges every other
+kernel, and refuses a disk that would boot anything else. It needs Docker,
+`virt-customize` and `virt-sparsify`, run with `sudo` on Ubuntu, whose kernels are
+not world-readable. To follow a host kernel update, change `kernel.env`.
 
 ```sh
+release=https://cloud-images.ubuntu.com/releases/noble/release-20261017
+curl -fO $release/ubuntu-24.04-server-cloudimg-amd64.img
+sudo images/ubuntu-single-nic/base.sh ubuntu-24.04-server-cloudimg-amd64.img \
+  04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94 /abs/build/noble-qga.qcow2
+docker build -f vrnetlab/ubuntu/docker/Dockerfile --build-arg IMAGE=noble-qga.qcow2 \
+  -t vrnetlab/canonical_ubuntu:noble-qga /abs/build   # context also holds vrnetlab's launch.py and common/*.py
 CGO_ENABLED=0 go build -o images/ubuntu-single-nic/labcontainers-guest ./cmd/labcontainers-guest
-docker build --build-context labcontainers-common=images/common -t labcontainers/vm-ubuntu:jammy images/ubuntu-single-nic
+docker build --build-context labcontainers-common=images/common -t labcontainers/vm-ubuntu:noble images/ubuntu-single-nic
 ```
 
 The wrapper has no management NIC. Zero or more Ethernet interfaces are supplied
