@@ -1,4 +1,4 @@
-.PHONY: generate generate-containerlab generate-cloud-init test build
+.PHONY: generate generate-containerlab generate-cloud-init test build windows-images
 
 generate-cloud-init:
 	bash scripts/generate-cloud-init.sh
@@ -20,3 +20,7 @@ build:
 	go build -trimpath -o bin/labd ./cmd/labd
 	go build -trimpath -o bin/labctl ./cmd/labctl
 	CGO_ENABLED=0 go build -trimpath -o bin/labcontainers-guest ./cmd/labcontainers-guest
+
+# Build every Windows Server release from pinned evaluation media and boot each.
+windows-images: build
+	python3 -I images/windows-server/build.py qualify $$(python3 -I -c 'import json; print(*json.load(open("images/windows-server/versions.json"))["versions"])')

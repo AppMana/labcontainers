@@ -12,9 +12,28 @@ packer {
   }
 }
 
+variable "windows_version" {
+  type        = string
+  description = "Windows Server release, a key of ../versions.json"
+  validation {
+    condition     = can(regex("^[0-9]{4}$", var.windows_version))
+    error_message = "The Windows version must be a release year such as 2022 or 2025."
+  }
+}
+
+variable "image_name" {
+  type        = string
+  description = "install.wim image NAME to install, for example Windows Server 2025 SERVERDATACENTER"
+}
+
+variable "virtio_os" {
+  type        = string
+  description = "virtio-win driver directory for this release, for example 2k25"
+}
+
 variable "iso_url" {
   type        = string
-  description = "Licensed Windows Server 2022 ISO path or URL"
+  description = "Windows Server installation ISO path or URL"
 }
 
 variable "iso_checksum" {
@@ -38,7 +57,17 @@ variable "windows_password" {
 
 variable "output_directory" {
   type    = string
-  default = "output/windows-server-2022"
+  default = ""
+}
+
+variable "cpus" {
+  type    = number
+  default = 4
+}
+
+variable "memory" {
+  type    = number
+  default = 8192
 }
 
 variable "provisioning_scripts" {
@@ -47,12 +76,17 @@ variable "provisioning_scripts" {
   description = "Optional project-owned PowerShell image layers, run after the shared VM preparation and before cleanup"
 }
 
-source "qemu" "windows_server_2022" {
+locals {
+  name             = "windows-server-${var.windows_version}"
+  output_directory = var.output_directory != "" ? var.output_directory : "output/${local.name}"
+}
+
+source "qemu" "windows_server" {
   accelerator      = "kvm"
   machine_type     = "pc"
   cpu_model        = "host"
-  cpus             = 4
-  memory           = 8192
+  cpus             = var.cpus
+  memory           = var.memory
   headless         = true
   boot_wait        = "2s"
   boot_command     = ["<enter>"]
@@ -63,8 +97,8 @@ source "qemu" "windows_server_2022" {
   net_device       = "e1000"
   iso_url          = var.iso_url
   iso_checksum     = var.iso_checksum
-  output_directory = var.output_directory
-  vm_name          = "windows-server-2022-labcontainers.qcow2"
+  output_directory = local.output_directory
+  vm_name          = "${local.name}-labcontainers.qcow2"
 
   communicator   = "winrm"
   winrm_username = "Administrator"
@@ -76,7 +110,8 @@ source "qemu" "windows_server_2022" {
   cd_label = "LABCONTAINERS"
   cd_content = {
     "Autounattend.xml" = templatefile("${path.root}/autounattend.xml.pkrtpl", {
-      password = var.windows_password
+      password   = var.windows_password
+      image_name = var.image_name
     })
     "enable-winrm.ps1" = file("${path.root}/scripts/enable-winrm.ps1")
     "sysprep-unattend.xml" = templatefile("${path.root}/sysprep-unattend.xml.pkrtpl", {
@@ -90,8 +125,8 @@ source "qemu" "windows_server_2022" {
 }
 
 build {
-  name    = "labcontainers-windows-server-2022"
-  sources = ["source.qemu.windows_server_2022"]
+  name    = "labcontainers-windows-server"
+  sources = ["source.qemu.windows_server"]
 
   # Updating at image-build time makes every test overlay both fast and
   # reproducible, and avoids the old first-L2Bridge crash on RTM media.
@@ -105,6 +140,10 @@ build {
   }
 
   provisioner "powershell" {
+    environment_vars = [
+      "LABCONTAINERS_WINDOWS_VERSION=${var.windows_version}",
+      "LABCONTAINERS_VIRTIO_OS=${var.virtio_os}",
+    ]
     scripts = concat(
       ["${path.root}/scripts/prepare-image.ps1"],
       ["${path.root}/../../../pkg/windows/unattended_recovery.ps1"],

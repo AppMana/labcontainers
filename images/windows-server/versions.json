@@ -1,0 +1,44 @@
+{
+  "microsoft_roots": [
+    {
+      "name": "Microsoft Root Certificate Authority 2010",
+      "url": "https://www.microsoft.com/pki/certs/MicRooCerAut_2010-06-23.crt",
+      "sha256": "df545bf919a2439c36983b54cdfc903dfa4f37d3996d8d84b4c31eec6f3c163e"
+    },
+    {
+      "name": "Microsoft Root Certificate Authority 2011",
+      "url": "http://www.microsoft.com/pki/certs/MicRooCerAut2011_2011_03_22.crt",
+      "sha256": "847df6a78497943f27fc72eb93f9a637320a02b561d0a91b09e87a7807ed7c61"
+    }
+  ],
+  "virtio_win": {
+    "version": "0.1.302",
+    "url": "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.302-1/virtio-win-0.1.302.iso",
+    "file": "virtio-win-0.1.302.iso",
+    "size": 877373440,
+    "sha256": "303f7ae40dad495d6ae474fdc571df58958a4dbc5c37a522d80f9a203867949d",
+    "sha256_source": "computed locally; the publisher's CHECKSUM file lists only RPM MD5 sums. Windows verifies each driver's signature when pnputil installs it."
+  },
+  "versions": {
+    "2022": {
+      "iso_url": "https://go.microsoft.com/fwlink/p/?LinkID=2195280&clcid=0x409&culture=en-us&country=US",
+      "iso_file": "SERVER_EVAL_x64FRE_en-us.iso",
+      "iso_size": 5044094976,
+      "iso_sha256": "3e4fa6d8507b554856fc9ca6079cc402df11a8b79344871669f0251535255325",
+      "sha256_source": "third-party: rgl/windows-vagrant windows-evaluation-isos.json at fd5f5c5a78142739c8316d3997ae5bec81b60f45. Microsoft publishes no hash for evaluation ISOs.",
+      "image_name": "Windows Server 2022 SERVERDATACENTER",
+      "image_version": "10.0.20348.587",
+      "virtio_os": "2k22"
+    },
+    "2025": {
+      "iso_url": "https://go.microsoft.com/fwlink/?linkid=2345730&clcid=0x409&culture=en-us&country=us",
+      "iso_file": "26100.32230.260111-0550.lt_release_svc_refresh_SERVER_EVAL_x64FRE_en-us.iso",
+      "iso_size": 8152356864,
+      "iso_sha256": "7b052573ba7894c9924e3e87ba732ccd354d18cb75a883efa9b900ea125bfd51",
+      "sha256_source": "third-party: rgl/windows-vagrant windows-evaluation-isos.json at fd5f5c5a78142739c8316d3997ae5bec81b60f45. Microsoft publishes no hash for evaluation ISOs.",
+      "image_name": "Windows Server 2025 SERVERDATACENTER",
+      "image_version": "10.0.26100.32230",
+      "virtio_os": "2k25"
+    }
+  }
+}

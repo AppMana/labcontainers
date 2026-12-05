@@ -546,15 +546,17 @@ runtime resources are removed, while diagnostic artifacts remain separately.
 `images/ubuntu-single-nic` contains the vrnetlab wrapper. The guest has only
 topology-declared Ethernet interfaces. The host reaches QEMU Guest Agent over a
 virtio-serial socket, so commands remain available while the network is cut.
-Windows images use the same protocol but must be built from user-supplied,
-licensed media.
+Windows images use the same protocol and are built locally from Microsoft's
+evaluation media; the repository does not redistribute Windows.
 
-`images/windows-server-2022` contains a Packer/QEMU pipeline for a reusable
-Windows Server 2022 base image. It installs signed VirtIO drivers, QEMU Guest
-Agent, build-time WinRM, and current Windows updates before running Sysprep. The
-runtime container starts each test from a disposable qcow2 overlay and exposes
-only topology-declared NICs. See that directory's README for the build command
-and ISO requirements.
+`images/windows-server` contains one Packer/QEMU pipeline for every Windows
+Server release listed in its `versions.json` (currently 2022 and 2025). It
+downloads and checks the evaluation ISO, installs signed VirtIO drivers, QEMU
+Guest Agent, build-time WinRM, and current Windows updates before running
+Sysprep. Images are tagged `labcontainers/windows-server-<release>:<build>.<UBR>-<revision>`.
+The runtime container starts each test from a disposable qcow2 overlay and
+exposes only topology-declared NICs. See that directory's README for the build
+command and media verification.
 
 ## Development
 

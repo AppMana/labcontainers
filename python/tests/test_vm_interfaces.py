@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,6 +19,24 @@ class VMInterfacesTest(unittest.TestCase):
         root = ET.parse(answer).getroot()
         zones = root.findall(".//{urn:schemas-microsoft-com:unattend}TimeZone")
         self.assertEqual([zone.text for zone in zones], ["UTC"])
+
+    def test_windows_releases_are_parameters_of_one_pipeline(self):
+        image = Path(__file__).resolve().parents[2] / "images/windows-server"
+        manifest = json.loads((image / "versions.json").read_text())
+        self.assertIn("${image_name}", (image / "packer/autounattend.xml.pkrtpl").read_text())
+        prepare = (image / "packer/scripts/prepare-image.ps1").read_text()
+        self.assertNotRegex(prepare, r"2k2\d|windows-server-20\d\d")
+        for root in manifest["microsoft_roots"]:
+            self.assertRegex(root["sha256"], "^[0-9a-f]{64}$")
+        for version, spec in manifest["versions"].items():
+            with self.subTest(version=version):
+                self.assertRegex(version, "^20[0-9]{2}$")
+                self.assertRegex(spec["iso_sha256"], "^[0-9a-f]{64}$")
+                self.assertGreater(spec["iso_size"], 1 << 30)
+                self.assertTrue(spec["iso_url"].startswith("https://go.microsoft.com/fwlink/"))
+                self.assertTrue(spec["sha256_source"].startswith("third-party: "))
+                self.assertEqual(spec["image_name"], f"Windows Server {version} SERVERDATACENTER")
+                self.assertEqual(spec["virtio_os"], "2k" + version[2:])
 
     def test_native_control_listeners_are_loopback_only(self):
         args = ["qemu-system-x86_64",

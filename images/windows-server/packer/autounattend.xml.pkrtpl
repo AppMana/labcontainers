@@ -21,7 +21,7 @@
         </Disk>
       </DiskConfiguration>
       <ImageInstall><OSImage>
-        <InstallFrom><MetaData wcm:action="add"><Key>/IMAGE/NAME</Key><Value>Windows Server 2022 SERVERDATACENTER</Value></MetaData></InstallFrom>
+        <InstallFrom><MetaData wcm:action="add"><Key>/IMAGE/NAME</Key><Value>${image_name}</Value></MetaData></InstallFrom>
         <InstallTo><DiskID>0</DiskID><PartitionID>2</PartitionID></InstallTo>
       </OSImage></ImageInstall>
       <UserData><AcceptEula>true</AcceptEula><FullName>Administrator</FullName><Organization>AppMana</Organization></UserData>

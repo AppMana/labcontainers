@@ -10,7 +10,20 @@ ENTRYPOINT ["uv", "run", "/launch.py"]
 
 # Publish --target runtime without licensed guest media or Packer credentials.
 # Consumers bind their own prepared qcow2 at the container root using the
-# native Containerlab Binds API. The default target still embeds a local disk.
+# native Containerlab Binds API. The default target embeds the Packer output,
+# supplied as the labcontainers-disk build context.
 FROM runtime AS image
-ARG IMAGE=windows-server-2022-labcontainers.qcow2
-COPY ${IMAGE} /windows-server-2022-labcontainers.qcow2
+ARG IMAGE
+ARG WINDOWS_VERSION
+ARG OS_BUILD
+ARG ISO_SHA256
+ARG VIRTIO_WIN_VERSION
+ARG SOURCE_REVISION
+RUN test -n "$IMAGE" && test -n "$WINDOWS_VERSION" && test -n "$OS_BUILD" && \
+    test -n "$ISO_SHA256" && test -n "$VIRTIO_WIN_VERSION" && test -n "$SOURCE_REVISION"
+COPY --from=labcontainers-disk ${IMAGE} /${IMAGE}
+LABEL appmana.labcontainers.revision="${SOURCE_REVISION}" \
+      appmana.labcontainers.windows-version="${WINDOWS_VERSION}" \
+      appmana.labcontainers.windows-build="${OS_BUILD}" \
+      appmana.labcontainers.windows-iso-sha256="${ISO_SHA256}" \
+      appmana.labcontainers.virtio-win-version="${VIRTIO_WIN_VERSION}"
