@@ -1,20 +1,29 @@
 # Ubuntu declared-NIC VM wrapper
 
 The guest is Ubuntu 24.04 running exactly the kernel package pinned in
-`kernel.env`, so a lab can boot the kernel its target hosts run. `base.sh` derives the base
-disk from a checksummed Ubuntu cloud image: it installs exactly that
-`linux-image` and its module packages plus `qemu-guest-agent`, purges every other
-kernel, and refuses a disk that would boot anything else. It needs Docker,
-`virt-customize` and `virt-sparsify`, run with `sudo` on Ubuntu, whose kernels are
-not world-readable. To follow a host kernel update, change `kernel.env`.
+`kernel.env`, so a lab can boot the kernel its target hosts run. `base.sh`
+derives the base disk from a checksummed Ubuntu cloud image: it installs that
+`linux-image` and its module packages plus `qemu-guest-agent` and their
+dependencies, resolved against the Ubuntu archive snapshot in `kernel.env`,
+purges every other kernel, and refuses a disk that would boot anything else.
+It needs Docker with network access for the resolve step, `qemu-img`,
+`virt-cat`, `virt-customize` and `virt-sparsify`, run with `sudo` on Ubuntu,
+whose kernels are not world-readable. To follow a host kernel update, change
+`kernel.env`. cloud-images.ubuntu.com prunes old serials; when the one below is
+gone, take a current serial and its SHA-256 from that release's `SHA256SUMS`.
+
+The second step packages the disk with the Ubuntu image of a
+[vrnetlab](https://github.com/srl-labs/vrnetlab) checkout; run it from that
+checkout's root, with its `ubuntu/docker/launch.py` and `common/*.py` copied
+into the build context next to the disk.
 
 ```sh
 release=https://cloud-images.ubuntu.com/releases/noble/release-20261017
 curl -fO $release/ubuntu-24.04-server-cloudimg-amd64.img
 sudo images/ubuntu-single-nic/base.sh ubuntu-24.04-server-cloudimg-amd64.img \
   04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94 /abs/build/noble-qga.qcow2
-docker build -f vrnetlab/ubuntu/docker/Dockerfile --build-arg IMAGE=noble-qga.qcow2 \
-  -t vrnetlab/canonical_ubuntu:noble-qga /abs/build   # context also holds vrnetlab's launch.py and common/*.py
+docker build -f ubuntu/docker/Dockerfile --build-arg IMAGE=noble-qga.qcow2 \
+  -t vrnetlab/canonical_ubuntu:noble-qga /abs/build
 CGO_ENABLED=0 go build -o images/ubuntu-single-nic/labcontainers-guest ./cmd/labcontainers-guest
 docker build --build-context labcontainers-common=images/common -t labcontainers/vm-ubuntu:noble images/ubuntu-single-nic
 ```
