@@ -81,3 +81,19 @@ func TestPowerShellCommandPreservesExactScript(t *testing.T) {
 		t.Fatal("script altered")
 	}
 }
+
+// The reboot can end the command that scheduled it before the guest agent
+// reports its exit; only a changed boot identity shows whether it happened.
+func TestFeatureRebootEndingItsOwnCommandIsVerifiedByBootIdentity(t *testing.T) {
+	first := reply(`{"installed":true,"rebootRequired":true,"bootId":"100"}`)
+	killed := &labv1.ExecResponse{ExitCode: 1}
+	g := &scriptedGuest{replies: []*labv1.ExecResponse{first, killed, reply(`{"installed":true,"bootId":"101"}`)}}
+	if err := EnsureFeatures(context.Background(), g, FeatureOptions{Names: []string{"Containers"}, AllowReboot: true, PollInterval: time.Millisecond}); err != nil {
+		t.Fatal(err)
+	}
+	g = &scriptedGuest{replies: []*labv1.ExecResponse{first, {ExitCode: 1190, Stderr: []byte("shutdown already scheduled")}, reply(`{"installed":true,"bootId":"100"}`)}}
+	err := EnsureFeatures(context.Background(), g, FeatureOptions{Names: []string{"Containers"}, AllowReboot: true, PollInterval: time.Millisecond, RebootTimeout: 50 * time.Millisecond})
+	if err == nil || !strings.Contains(err.Error(), "shutdown already scheduled") {
+		t.Fatalf("a reboot that never happened must fail with the reboot command's result: %v", err)
+	}
+}

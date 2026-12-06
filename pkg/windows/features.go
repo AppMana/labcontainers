@@ -121,7 +121,11 @@ func EnsureFeatures(ctx context.Context, guest Executor, options FeatureOptions)
 	if !options.AllowReboot {
 		return fmt.Errorf("Windows feature installation requires an explicitly allowed reboot")
 	}
-	if _, err := execute(ctx, 15*time.Second, `shutdown.exe /r /t 2; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}`); err != nil {
+	// The reboot can end the command that scheduled it before the guest agent
+	// reports its exit, so that result does not decide whether the reboot
+	// happened; a changed boot identity does.
+	_, rebootErr := execute(ctx, 15*time.Second, `shutdown.exe /r /t 2; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}`)
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	rebootCtx, cancel := context.WithTimeout(ctx, options.RebootTimeout)
@@ -143,6 +147,9 @@ func EnsureFeatures(ctx context.Context, guest Executor, options FeatureOptions)
 		last = err
 		select {
 		case <-rebootCtx.Done():
+			if rebootErr != nil {
+				return fmt.Errorf("Windows feature reboot: %w (reboot command: %v; last observation: %v)", rebootCtx.Err(), rebootErr, last)
+			}
 			return fmt.Errorf("Windows feature reboot: %w (last observation: %v)", rebootCtx.Err(), last)
 		case <-time.After(options.PollInterval):
 		}
