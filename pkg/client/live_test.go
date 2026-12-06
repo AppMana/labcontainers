@@ -310,7 +310,7 @@ func TestLive(t *testing.T) {
 
 // TestLiveVM proves the generic_vm/QGA boundary, attached-disk persistence,
 // and abrupt power-cycle lifecycle used by storage-system crash tests. It is
-// opt-in because it requires KVM and the labcontainers/vm-ubuntu:jammy image.
+// opt-in because it requires KVM and the labcontainers/vm-ubuntu:noble image.
 func TestLiveVM(t *testing.T) {
 	if os.Getenv("LABCONTAINERS_VM_LIVE") == "" {
 		t.Skip("set LABCONTAINERS_VM_LIVE=1 to run the KVM integration test")
@@ -330,7 +330,7 @@ func TestLiveVM(t *testing.T) {
 			t.Errorf("close: %v", err)
 		}
 	}()
-	topology := vmTopology(t, "labcontainers/vm-ubuntu:jammy")
+	topology := vmTopology(t, "labcontainers/vm-ubuntu:noble")
 	lab, err := c.Start(ctx, &labv1.LabSpec{
 		Topology: topology,
 		Nodes: map[string]*labv1.NodeExtension{"vm": {
