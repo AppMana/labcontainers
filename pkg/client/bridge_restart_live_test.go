@@ -36,7 +36,7 @@ func TestLiveVMCrashRestoresRuntimeBridgeMembership(t *testing.T) {
 	}
 	vmImage := os.Getenv("LABCONTAINERS_VM_IMAGE")
 	if vmImage == "" {
-		vmImage = "labcontainers/vm-ubuntu:jammy"
+		vmImage = "labcontainers/vm-ubuntu:noble"
 	}
 	c, err := Launch(ctx, Options{LabdPath: labdPath})
 	if err != nil {

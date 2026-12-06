@@ -1,4 +1,4 @@
-ARG VRNETLAB_IMAGE=vrnetlab/canonical_ubuntu:jammy-qga
+ARG VRNETLAB_IMAGE=vrnetlab/canonical_ubuntu:noble-qga
 FROM ${VRNETLAB_IMAGE}
 COPY labcontainers-guest /labcontainers-guest
 COPY launcher.py /labcontainers-launch.py
