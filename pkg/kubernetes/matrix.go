@@ -80,9 +80,11 @@ type Selection struct {
 var (
 	exactKubernetesVersion = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+$`)
 	sha256Hex              = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
-	k0sArtifactVersion     = regexp.MustCompile(`^v?([0-9]+\.[0-9]+\.[0-9]+)\+k0s\.[0-9]+(?:\.appmana\.([0-9a-f]{7,40}))?$`)
-	sourceRevision         = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	versionDigit           = regexp.MustCompile(`[0-9]`)
+	// An AppMana k0s fork build is named by its source revision, a published
+	// fork release by its nllb.<n> tag; both pin the full source revision.
+	k0sArtifactVersion = regexp.MustCompile(`^v?([0-9]+\.[0-9]+\.[0-9]+)\+k0s\.[0-9]+(?:\.appmana\.(?:([0-9a-f]{7,40})|(nllb\.[0-9]+)))?$`)
+	sourceRevision     = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	versionDigit       = regexp.MustCompile(`[0-9]`)
 )
 
 func (p ArtifactPin) validate(name string) error {
@@ -110,12 +112,15 @@ func (s Selection) Validate() error {
 	switch s.Distribution {
 	case DistributionK0s:
 		match := k0sArtifactVersion.FindStringSubmatch(s.DistributionBinary.Version)
-		if len(match) != 3 || strings.TrimPrefix(s.KubernetesVersion, "v") != match[1] {
+		if len(match) != 4 || strings.TrimPrefix(s.KubernetesVersion, "v") != match[1] {
 			return fmt.Errorf("k0s artifact version %q does not identify Kubernetes %q", s.DistributionBinary.Version, s.KubernetesVersion)
 		}
 		if match[2] != "" && (!sourceRevision.MatchString(s.DistributionBinary.SourceRevision) ||
 			!strings.HasPrefix(s.DistributionBinary.SourceRevision, match[2])) {
 			return fmt.Errorf("AppMana k0s fork version suffix must match its full artifact source revision")
+		}
+		if match[3] != "" && !sourceRevision.MatchString(s.DistributionBinary.SourceRevision) {
+			return fmt.Errorf("AppMana k0s fork release %q requires the full source revision its tag resolves to", s.DistributionBinary.Version)
 		}
 	case DistributionRKE2:
 		return fmt.Errorf("RKE2 specialization matrix is not implemented; use the explicit native rke2 package")

@@ -26,6 +26,12 @@ func TestAttestedK0sForkVersion(t *testing.T) {
 		{"arbitrary suffix", "v1.36.2+k0s.0.other.2a2a088", generatorRevision, generatorRevision, false},
 		{"extra suffix", "v1.36.2+k0s.0.appmana.2a2a088.dirty", generatorRevision, generatorRevision, false},
 		{"wrong Kubernetes", "v1.36.3+k0s.0.appmana.2a2a088", generatorRevision, generatorRevision, false},
+		{"release", "v1.36.2+k0s.0.appmana.nllb.6", generatorRevision, generatorRevision, true},
+		{"release without source", "v1.36.2+k0s.0.appmana.nllb.6", "", generatorRevision, false},
+		{"release with short source", "v1.36.2+k0s.0.appmana.nllb.6", "2a2a088", generatorRevision, false},
+		{"release with wrong generator", "v1.36.2+k0s.0.appmana.nllb.6", generatorRevision, strings.Repeat("a", 40), false},
+		{"floating release", "v1.36.2+k0s.0.appmana.nllb.latest", generatorRevision, generatorRevision, false},
+		{"extra release suffix", "v1.36.2+k0s.0.appmana.nllb.6.dirty", generatorRevision, generatorRevision, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := baseSelection()
